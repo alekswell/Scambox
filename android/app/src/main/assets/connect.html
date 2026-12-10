@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SCAMBOX</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#1b0b33;color:#fff;font-family:system-ui,Roboto,sans-serif}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+  h1{font-size:clamp(36px,8vw,72px);margin:0 0 4px;letter-spacing:4px;color:#ffd23f;text-shadow:0 4px 0 #ff4fa3}
+  p.sub{margin:0 0 24px;opacity:.75;font-size:clamp(14px,2.4vw,22px)}
+  .modes{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-bottom:22px}
+  button{font:inherit;font-weight:800;border:0;border-radius:18px;padding:16px 26px;font-size:clamp(16px,2.6vw,26px);
+    background:#34125f;color:#fff;border:3px solid transparent;cursor:pointer}
+  button:focus{outline:none;border-color:#ffd23f;transform:scale(1.06)}
+  button.sel{background:#ff4fa3}
+  button.go{background:#ffd23f;color:#1b0b33}
+  #status{min-height:2.4em;font-size:clamp(14px,2.4vw,22px);margin:10px 0}
+  .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;align-items:center}
+  input{font:inherit;font-size:clamp(16px,2.6vw,26px);padding:14px 18px;border-radius:14px;border:3px solid #34125f;background:#2a0f4d;color:#fff;width:min(320px,80vw);text-align:center}
+  input:focus{outline:none;border-color:#ffd23f}
+  .found{display:flex;flex-direction:column;gap:10px;margin:8px 0}
+  small{opacity:.6;margin-top:18px;max-width:560px}
+</style>
+</head>
+<body>
+<h1>SCAMBOX</h1>
+<p class="sub" id="hint">Запусти SCAMBOX.exe на компьютере в той же Wi‑Fi сети</p>
+
+<div class="modes">
+  <button id="mScreen" class="sel">📺 Экран (ТВ)</button>
+  <button id="mPad">📱 Пульт (телефон)</button>
+</div>
+
+<div id="status">Ищу компьютер в сети…</div>
+<div class="found" id="found"></div>
+
+<div class="row">
+  <input id="ip" placeholder="IP компьютера, напр. 192.168.0.12" inputmode="decimal">
+  <button class="go" id="go">Подключиться</button>
+</div>
+<div class="row" style="margin-top:12px">
+  <button id="rescan">🔄 Искать снова</button>
+</div>
+<small>Экран — показывает игру (для телевизора). Пульт — управление с телефона. Можно и просто открыть код комнаты в браузере телефона.</small>
+
+<script>
+(function(){
+  var A = window.Android || null;
+  var mode = 'screen';
+  var PORT = 3000;
+  var scanId = 0;
+  var $ = function(i){return document.getElementById(i)};
+  var q = new URLSearchParams(location.search);
+
+  var tv = false;
+  try { tv = A && A.isTv(); } catch(e){}
+  mode = tv ? 'screen' : 'pad';
+
+  function setMode(m){
+    mode = m;
+    $('mScreen').classList.toggle('sel', m==='screen');
+    $('mPad').classList.toggle('sel', m==='pad');
+  }
+  $('mScreen').onclick=function(){setMode('screen')};
+  $('mPad').onclick=function(){setMode('pad')};
+  setMode(mode);
+
+  function target(host){
+    return 'http://'+host+':'+PORT+(mode==='screen'?'/host':'/');
+  }
+  function connect(host){
+    host = (host||'').trim();
+    if(!host){ $('status').textContent='Введи IP компьютера'; return; }
+    if(host.indexOf(':')<0 && false){}
+    var url = target(host.replace(/^https?:\/\//,'').replace(/\/.*$/,'').replace(/:\d+$/,''));
+    if(A) A.open(url); else location.href = url;
+  }
+  $('go').onclick=function(){ connect($('ip').value); };
+  $('ip').addEventListener('keydown',function(e){ if(e.key==='Enter') connect($('ip').value); });
+  $('rescan').onclick=function(){ scan(); };
+
+  function probe(host){
+    var ctl = new AbortController();
+    var t = setTimeout(function(){ctl.abort()}, 900);
+    return fetch('http://'+host+':'+PORT+'/api/info',{signal:ctl.signal,cache:'no-store'})
+      .then(function(r){return r.json()})
+      .then(function(j){clearTimeout(t); return (j && j.app==='scambox') ? host : null})
+      .catch(function(){clearTimeout(t); return null});
+  }
+
+  function addFound(host){
+    var f = $('found');
+    if (f.querySelector('[data-h="'+host+'"]')) return;
+    var b = document.createElement('button');
+    b.className='go'; b.dataset.h=host;
+    b.textContent='▶ Найден: '+host;
+    b.onclick=function(){connect(host)};
+    f.appendChild(b);
+    if(f.children.length===1) b.focus();
+  }
+
+  async function scan(){
+    var my = ++scanId;
+    $('found').innerHTML='';
+    $('status').textContent='Ищу компьютер в сети…';
+    var base = '';
+    try { var ip = A ? A.localIp() : ''; var m = ip.match(/^(\d+\.\d+\.\d+)\./); if(m) base = m[1]; } catch(e){}
+    var hosts = [];
+    if (!base) {
+      $('status').textContent='Не знаю адрес сети — введи IP компьютера вручную';
+      return;
+    }
+    for (var i=1;i<255;i++) hosts.push(base+'.'+i);
+    var found = 0;
+    for (var k=0;k<hosts.length;k+=50){
+      if (my!==scanId) return;
+      var res = await Promise.all(hosts.slice(k,k+50).map(probe));
+      res.forEach(function(h){ if(h){found++; addFound(h);} });
+      if (found) break;
+    }
+    if (my!==scanId) return;
+    $('status').textContent = found ? 'Нажми на найденный компьютер' : 'Не нашёл. Запущен ли SCAMBOX.exe? Введи IP вручную.';
+  }
+
+  // авто-подключение к последнему серверу (если не вернулись кнопкой Назад)
+  var saved = '';
+  try { saved = A ? A.saved() : ''; } catch(e){}
+  if (saved && !q.get('back') && !q.get('err')) {
+    $('status').textContent='Подключаюсь к '+saved+'…';
+    try { var m = saved.match(/^http:\/\/([^:\/]+)/); if(m) $('ip').value = m[1]; } catch(e){}
+    fetch(saved.replace(/\/(host)?$/,'/api/info'),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
+      if (j && j.app==='scambox') { if(A) A.open(saved); } else scan();
+    }).catch(scan);
+  } else {
+    if (q.get('err')) $('status').textContent='Связь потеряна. Ищу заново…';
+    if (saved) { var mm = saved.match(/^http:\/\/([^:\/]+)/); if(mm) $('ip').value = mm[1]; }
+    scan();
+  }
+  if (!tv) { /* на телефоне пульт по умолчанию */ }
+})();
+</script>
+</body>
+</html>

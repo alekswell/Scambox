@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCAMBOX — экран</title>
+<style>
+  :root {
+    --bg1: #1b1240; --bg2: #3a1466; --card: #ffffff14; --line: #ffffff26;
+    --text: #fff; --muted: #c9bff0; --accent: #ffd23f; --good: #3ddc97; --pink: #ff4fa3;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    color: var(--text);
+    background: radial-gradient(1200px 700px at 20% 0%, var(--bg2), var(--bg1));
+    overflow: hidden;
+  }
+  #top { display: flex; justify-content: space-between; align-items: center; padding: 18px 32px; }
+  .logo { font-weight: 900; font-size: 28px; letter-spacing: .5px; color: var(--accent); }
+  .logo small { color: var(--muted); font-weight: 600; font-size: 16px; margin-left: 10px; }
+  .code { font-size: 20px; color: var(--muted); }
+  .code b { color: #fff; font-size: 30px; letter-spacing: 6px; margin-left: 8px; }
+  #bar { height: 8px; background: #ffffff1a; margin: 0 32px; border-radius: 6px; overflow: hidden; visibility: hidden; }
+  #bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, var(--accent), var(--pink)); transform-origin: left; }
+  #app { height: calc(100% - 100px); padding: 10px 32px 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 22px; }
+  h1 { margin: 0; font-size: clamp(30px, 4.4vw, 64px); line-height: 1.15; }
+  h2 { margin: 0; font-size: clamp(22px, 2.6vw, 40px); color: var(--muted); font-weight: 700; }
+  .big { font-size: clamp(34px, 6vw, 96px); font-weight: 900; letter-spacing: 8px; color: var(--accent); }
+  .url { font-size: clamp(22px, 3vw, 44px); font-weight: 800; background: var(--card); border: 2px dashed var(--line); padding: 10px 26px; border-radius: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; max-width: 1100px; }
+  .chip { padding: 10px 22px; border-radius: 999px; font-size: clamp(18px, 2vw, 30px); font-weight: 800; color: #1a1030; animation: pop .35s ease both; }
+  .chip.off { opacity: .35; }
+  .chip .ok { margin-left: 8px; }
+  button { font: inherit; font-weight: 900; font-size: 26px; padding: 16px 44px; border: 0; border-radius: 16px; cursor: pointer; color: #1a1030; background: var(--accent); box-shadow: 0 6px 0 #b8901a; }
+  button:active { transform: translateY(4px); box-shadow: 0 2px 0 #b8901a; }
+  button[disabled] { opacity: .4; cursor: not-allowed; }
+  .skip { position: fixed; right: 22px; bottom: 18px; font-size: 15px; padding: 8px 16px; background: #ffffff22; color: #fff; box-shadow: none; }
+  .prompt { max-width: 1200px; font-size: clamp(28px, 4vw, 60px); font-weight: 900; line-height: 1.15; }
+  .duel { display: flex; gap: 28px; width: min(1300px, 100%); justify-content: center; align-items: stretch; }
+  .opt { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 24px; padding: 28px 22px; font-size: clamp(22px, 2.8vw, 44px); font-weight: 800; display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 180px; word-break: break-word; animation: pop .4s ease both; position: relative; }
+  .opt .who { font-size: clamp(16px, 1.8vw, 26px); color: var(--muted); font-weight: 700; }
+  .opt .votes { font-size: clamp(22px, 2.4vw, 36px); color: var(--accent); }
+  .opt .pts { font-size: clamp(26px, 3vw, 46px); color: var(--good); font-weight: 900; }
+  .opt.win { border-color: var(--accent); box-shadow: 0 0 0 4px #ffd23f55, 0 0 40px #ffd23f55; transform: scale(1.03); }
+  .badge { position: absolute; top: -16px; right: 18px; background: var(--pink); color: #fff; font-size: 20px; padding: 6px 14px; border-radius: 999px; font-weight: 900; transform: rotate(4deg); }
+  .rows { width: min(900px, 100%); display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; align-items: center; gap: 16px; font-size: clamp(20px, 2.4vw, 36px); font-weight: 800; animation: pop .4s ease both; }
+  .row .n { width: 54px; text-align: right; color: var(--muted); }
+  .row .nm { width: 240px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .track { flex: 1; height: 38px; background: #ffffff14; border-radius: 12px; overflow: hidden; }
+  .row .fill { height: 100%; border-radius: 12px; transition: width 1s ease; }
+  .row .sc { width: 120px; text-align: right; color: var(--accent); }
+  .row.first .nm { color: var(--accent); }
+  .hint { color: var(--muted); font-size: clamp(16px, 1.6vw, 24px); }
+  .err { color: #ff9aa2; }
+  .bigLogo { font-size: clamp(44px, 8vw, 120px); font-weight: 900; letter-spacing: 8px; color: var(--accent); text-shadow: 0 6px 0 #b8901a; line-height: 1; }
+  .games { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; width: min(1200px, 100%); }
+  .game { background: var(--card); border: 2px solid var(--line); border-radius: 22px; padding: 22px 14px; min-height: 210px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; position: relative; cursor: pointer; transition: transform .15s; }
+  .game:hover { transform: scale(1.04); border-color: var(--accent); }
+  .game.soon { opacity: .55; cursor: not-allowed; }
+  .game.soon:hover { transform: none; border-color: var(--line); }
+  .game .ic { font-size: clamp(36px, 4.6vw, 70px); }
+  .game .nm { font-weight: 900; font-size: clamp(18px, 1.9vw, 30px); }
+  .game .ds { color: var(--muted); font-size: clamp(13px, 1.2vw, 19px); line-height: 1.25; }
+  .game .tag { position: absolute; top: -12px; right: 14px; background: var(--pink); font-size: 13px; font-weight: 800; padding: 4px 12px; border-radius: 999px; }
+  .optgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; width: min(1300px, 100%); }
+  .optgrid .opt { min-height: 110px; font-size: clamp(18px, 2.2vw, 32px); }
+  .opt.lose { border-color: #ff4f6d; box-shadow: 0 0 0 4px #ff4f6d44; }
+  .lives { margin-left: 8px; }
+  .back { position: fixed; left: 22px; bottom: 18px; font-size: 15px; padding: 8px 16px; background: #ffffff22; color: #fff; box-shadow: none; }
+  .game:focus { outline: none; border-color: var(--accent); transform: scale(1.06); box-shadow: 0 0 0 4px #ffd23f66; }
+  .optgrid.q2 { grid-template-columns: 1fr 1fr; }
+  .opt.ok { border-color: var(--good); background: #3ddc9726; }
+  .opt.dim { opacity: .45; }
+  .shirts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; width: min(1300px, 100%); }
+  .shirt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; border-radius: 18px; border: 2px solid transparent; }
+  .shirt svg { width: 100%; max-height: 24vh; }
+  .shirt .cap { font-weight: 800; font-size: clamp(15px, 1.7vw, 26px); line-height: 1.2; word-break: break-word; }
+  .shirt .who { color: var(--muted); font-size: clamp(12px, 1.2vw, 18px); }
+  .shirt .votes { color: var(--accent); font-weight: 800; font-size: clamp(14px, 1.5vw, 22px); }
+  .shirt .pts { color: var(--good); font-weight: 900; font-size: clamp(14px, 1.6vw, 24px); }
+  .shirt.win { border-color: var(--accent); background: #ffd23f1c; }
+  @keyframes pop { from { opacity: 0; transform: scale(.85) translateY(10px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div id="top">
+  <div class="logo">SCAMBOX<small id="roundLbl"></small></div>
+  <div class="code" id="codeBox"></div>
+</div>
+<div id="bar"><i id="barFill"></i></div>
+<div id="app"><h1>Подключаюсь…</h1></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props || {}) {
+    if (props[k] == null || props[k] === false) continue;
+    if (k === 'class') e.className = props[k];
+    else if (k === 'style') e.style.cssText = props[k];
+    else if (k.startsWith('on')) e[k] = props[k];
+    else e.setAttribute(k, props[k]);
+  }
+  for (const c of kids.flat()) {
+    if (c == null || c === false) continue;
+    e.append(c.nodeType ? c : document.createTextNode(c));
+  }
+  return e;
+}
+const color = (i) => `hsl(${(i * 47 + 20) % 360} 90% 70%)`;
+
+let ws, st = null, endAt = 0, dur = 1, joinUrl = '';
+
+function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+
+function connect() {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws.onopen = () => {
+    let s = null;
+    try { s = JSON.parse(sessionStorage.getItem('host') || 'null'); } catch (e) {}
+    send(s ? { t: 'host_resume', code: s.code, hostToken: s.hostToken } : { t: 'host_create' });
+  };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.t === 'room') {
+      sessionStorage.setItem('host', JSON.stringify({ code: m.code, hostToken: m.hostToken }));
+    } else if (m.t === 'state') {
+      st = m;
+      endAt = performance.now() + (m.left || 0);
+      dur = m.dur || 1;
+      render();
+    } else if (m.t === 'err') {
+      if (m.code === 'no_room') {
+        sessionStorage.removeItem('host');
+        send({ t: 'host_create' });
+      } else {
+        flash(m.msg);
+      }
+    }
+  };
+  ws.onclose = () => setTimeout(connect, 1500);
+}
+
+function flash(msg) {
+  const el = $('#hint');
+  if (el) { el.textContent = msg; el.classList.add('err'); }
+}
+
+async function loadUrl() {
+  try {
+    const r = await fetch('/api/info');
+    const j = await r.json();
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    const host = local && j.ips.length ? j.ips[0] + ':' + j.port : location.host;
+    joinUrl = 'http://' + host;
+  } catch (e) {
+    joinUrl = location.origin;
+  }
+  if (st) render();
+}
+
+function timerLoop() {
+  const bar = $('#bar'), fill = $('#barFill');
+  if (st && st.dur && st.left != null && st.phase !== 'lobby' && st.phase !== 'final') {
+    bar.style.visibility = 'visible';
+    const left = Math.max(0, endAt - performance.now());
+    fill.style.transform = `scaleX(${Math.min(1, left / dur)})`;
+  } else {
+    bar.style.visibility = 'hidden';
+  }
+  requestAnimationFrame(timerLoop);
+}
+
+function skipBtn() {
+  return h('button', { class: 'skip', onclick: () => send({ t: 'skip' }) }, 'Пропустить ⏭');
+}
+
+function optCard(text, who, extra) {
+  return h('div', { class: 'opt' + (extra && extra.win ? ' win' : '') },
+    extra && extra.sweep ? h('div', { class: 'badge' }, 'РАЗГРОМ!') : null,
+    h('div', null, text),
+    who ? h('div', { class: 'who' }, who) : null,
+    extra && extra.votes != null ? h('div', { class: 'votes' }, `Голосов: ${extra.votes}`) : null,
+    extra && extra.pts != null ? h('div', { class: 'pts' }, `+${extra.pts}`) : null
+  );
+}
+
+const hearts = (p) => (p.lives > 0 ? '❤'.repeat(p.lives) : '💀');
+function gameName() {
+  const g = (st.games || []).find((x) => x.id === st.game);
+  return g ? g.name : '';
+}
+function playerChips(list) {
+  return h('div', { class: 'chips' }, list.map((p) =>
+    h('span', { class: 'chip' + (p.connected && !p.out ? '' : ' off'), style: `background:${color(p.i)}` },
+      p.name,
+      p.lives != null ? h('span', { class: 'lives' }, hearts(p)) : null,
+      p.done != null && !p.out ? h('span', { class: 'ok' }, p.done ? '✓' : '✍️') : null)));
+}
+
+let menuIdx = 0;
+function shirtSvg(s) {
+  return `<svg viewBox="0 0 200 190"><path d="M62 8 L8 40 L28 82 L54 70 L54 182 L146 182 L146 70 L172 82 L192 40 L138 8 Q100 36 62 8Z" fill="${s.col}" stroke="#00000055" stroke-width="3"/><image href="${s.img}" x="64" y="62" width="72" height="72"/></svg>`;
+}
+function shirtCard(s, rev, win) {
+  const w = h('div', { class: 'shirt' + (win ? ' win' : '') });
+  w.innerHTML = shirtSvg(s);
+  w.append(h('div', { class: 'cap' }, s.cap));
+  if (rev) w.append(h('div', { class: 'votes' }, `Голосов: ${s.votes}`), h('div', { class: 'who' }, `🖌 ${s.by} + ✍️ ${s.capBy}`), h('div', { class: 'pts' }, `+${s.pts} каждому`));
+  return w;
+}
+
+// экраны меню и остальных игр; возвращает true, если фаза обработана
+function renderChat(app, ph) {
+  if (ph === 'menu') {
+    app.append(
+      h('div', { class: 'bigLogo' }, 'SCAMBOX'),
+      h('h2', null, 'Выбери игру'),
+      h('div', { class: 'games' }, st.games.map((g, k) =>
+        h('div', { class: 'game' + (g.ready ? '' : ' soon'), tabindex: '0', onfocus: () => { menuIdx = k; }, onclick: () => g.ready && send({ t: 'pick', game: g.id }) },
+          g.ready ? null : h('span', { class: 'tag' }, 'СКОРО'),
+          h('div', { class: 'ic' }, g.icon),
+          h('div', { class: 'nm' }, `${k + 1}. ${g.name}`),
+          h('div', { class: 'ds' }, g.desc)))),
+      ...(st.players.length ? [playerChips(st.players)] : []),
+      h('div', { class: 'hint' }, `Выбери игру: мышкой, цифрой или стрелками и «ОК» на пульте. Игроки уже могут заходить, код комнаты: ${st.code}`)
+    );
+    setTimeout(() => { const c = document.querySelectorAll('.game'); if (c[menuIdx]) c[menuIdx].focus(); }, 0);
+    return true;
+  }
+  if (ph === 'q_answer' || ph === 'q_reveal') {
+    const q = st.q, rev = ph === 'q_reveal';
+    app.append(
+      h('h2', null, `Вопрос ${q.n} из ${q.total}`),
+      h('div', { class: 'prompt' }, q.text),
+      h('div', { class: 'optgrid q2' }, q.opts.map((o, k) => h('div', { class: 'opt' + (rev ? (k === q.correct ? ' ok' : ' dim') : '') }, `${'ABCD'[k]}. ${o}`))),
+      rev ? h('h2', null, q.lost.length ? `Теряют жизнь: ${q.lost.join(', ')}` : 'Никто не ошибся!') : h('h2', null, `Ответили: ${q.answered} из ${q.needed}`),
+      playerChips(st.players),
+      skipBtn()
+    );
+    return true;
+  }
+  if (ph === 'p_draw' || ph === 'p_cap') {
+    app.append(
+      h('h2', null, ph === 'p_draw' ? 'Рисуй на телефоне принт на тему:' : 'Придумай смешную подпись к рисунку соседа'),
+      h('div', { class: 'prompt' }, `«${st.theme}»`),
+      h('h2', null, `Готово: ${st.players.filter((p) => p.done).length} из ${st.players.length}`),
+      playerChips(st.players),
+      skipBtn()
+    );
+    return true;
+  }
+  if (ph === 'p_vote' || ph === 'p_reveal') {
+    const rev = ph === 'p_reveal';
+    const mx = rev ? Math.max(...st.shirts.map((s) => s.votes)) : 0;
+    app.append(
+      h('h2', null, rev ? 'Результаты' : 'Голосуйте за лучшую футболку (за свои нельзя)'),
+      h('div', { class: 'shirts' }, st.shirts.map((s) => shirtCard(s, rev, rev && mx > 0 && s.votes === mx))),
+      ...(rev ? [] : [h('h2', null, `Проголосовали: ${st.voted} из ${st.needed}`)]),
+      skipBtn()
+    );
+    return true;
+  }
+  if (ph === 'c_answer') {
+    const alive = st.players.filter((p) => !p.out);
+    const done = alive.filter((p) => p.done).length;
+    app.append(
+      h('h2', null, `Раунд ${st.round} из ${st.rounds}: ответь так, чтобы не вылететь из чата`),
+      h('div', { class: 'prompt' }, st.cprompt),
+      h('h2', null, `Ответили: ${done} из ${alive.length}`),
+      playerChips(st.players),
+      skipBtn()
+    );
+    return true;
+  }
+  if (ph === 'c_vote') {
+    app.append(
+      h('h2', null, 'Выбирайте лучший ответ на телефонах (за свой голосовать нельзя)'),
+      h('div', { class: 'prompt' }, st.cprompt),
+      h('div', { class: 'optgrid' }, st.options.map((t) => h('div', { class: 'opt' }, t))),
+      h('h2', null, `Проголосовали: ${st.voted} из ${st.needed}`),
+      skipBtn()
+    );
+    return true;
+  }
+  if (ph === 'c_reveal') {
+    const r = st.creveal;
+    app.append(
+      h('h2', null, `Раунд ${st.round} из ${st.rounds}`),
+      h('div', { class: 'prompt' }, r.prompt),
+      h('div', { class: 'optgrid' }, r.items.map((it) =>
+        h('div', { class: 'opt' + (it.lost ? ' lose' : ' win') },
+          it.lost ? h('div', { class: 'badge' }, '−❤') : null,
+          h('div', null, it.text),
+          h('div', { class: 'who' }, it.name),
+          h('div', { class: 'votes' }, `Голосов: ${it.votes}`)))),
+      ...(r.silent.length ? [h('h2', null, `Не успели ответить и теряют жизнь: ${r.silent.map((x) => x.name).join(', ')}`)] : []),
+      skipBtn()
+    );
+    return true;
+  }
+  if (ph === 'final' && (st.game === 'chat' || st.game === 'quiz')) {
+    const list = st.standings;
+    app.append(
+      h('h1', null, list[0] && list[0].lives > 0 ? `🏆 Выжил — ${list[0].name}!` : `🏆 Победитель по очкам — ${list[0] ? list[0].name : ''}!`),
+      h('div', { class: 'rows' }, list.map((p, k) =>
+        h('div', { class: 'row' + (k === 0 ? ' first' : '') },
+          h('div', { class: 'n' }, k + 1 + '.'),
+          h('div', { class: 'nm', style: `color:${k === 0 ? '' : color(p.i)}` }, p.name),
+          h('div', { class: 'track' }, h('div', { class: 'fill', style: `width:${Math.round((p.lives / 3) * 100)}%;background:${color(p.i)}` })),
+          h('div', { class: 'sc' }, hearts(p))))),
+      h('button', { onclick: () => send({ t: 'again' }) }, 'В меню игр')
+    );
+    return true;
+  }
+  return false;
+}
+
+function render() {
+  const app = $('#app');
+  app.replaceChildren();
+  if (!st) return;
+  $('#codeBox').replaceChildren('Код комнаты:', h('b', null, st.code));
+  $('#roundLbl').textContent = st.round ? `раунд ${st.round} из ${st.rounds}` : '';
+
+  const ph = st.phase;
+  if (renderChat(app, ph)) return;
+  if (ph === 'lobby') {
+    const conn = st.players.filter((p) => p.connected).length;
+    app.append(
+      h('h2', null, `${gameName()} — заходи с телефона:`),
+      h('div', { class: 'url' }, (joinUrl || location.origin).replace('http://', '')),
+      h('h2', null, 'и введи код'),
+      h('div', { class: 'big' }, st.code),
+      h('div', { class: 'chips' }, st.players.map((p) =>
+        h('span', { class: 'chip' + (p.connected ? '' : ' off'), style: `background:${color(p.i)}` }, p.name))),
+      h('button', { disabled: conn < st.min ? 'disabled' : null, onclick: () => send({ t: 'start' }) },
+        conn < st.min ? `Нужно игроков: ${st.min} (сейчас ${conn})` : 'Начать игру!'),
+      h('div', { class: 'hint', id: 'hint' }, `Играть могут ${st.min}–${st.max} человек. Начать может и первый игрок со своего телефона.`),
+      h('button', { class: 'back', onclick: () => send({ t: 'menu' }) }, '← К выбору игры')
+    );
+  } else if (ph === 'answering') {
+    const done = st.players.filter((p) => p.done).length;
+    app.append(
+      h('h1', null, 'Пишите ответы на телефонах!'),
+      h('h2', null, `У каждого по 2 вопроса. Готово: ${done} из ${st.players.length}`),
+      h('div', { class: 'chips' }, st.players.map((p) =>
+        h('span', { class: 'chip' + (p.connected ? '' : ' off'), style: `background:${color(p.i)}` },
+          p.name, h('span', { class: 'ok' }, p.done ? '✓' : '✍️')))),
+      skipBtn()
+    );
+  } else if (ph === 'voting') {
+    const d = st.duel;
+    app.append(
+      h('h2', null, `Дуэль ${d.n} из ${d.total}`),
+      h('div', { class: 'prompt' }, d.prompt),
+      h('div', { class: 'duel' }, optCard(d.a), optCard(d.b)),
+      h('h2', null, `Голосуют: ${d.voted} из ${d.needed}`),
+      skipBtn()
+    );
+  } else if (ph === 'reveal') {
+    const r = st.reveal;
+    const aWin = r && r.a.pts > r.b.pts, bWin = r && r.b.pts > r.a.pts;
+    app.append(
+      h('h2', null, `Дуэль ${st.duelN} из ${st.duelTotal}`),
+      h('div', { class: 'prompt' }, r ? r.prompt : ''),
+      r ? h('div', { class: 'duel' },
+        optCard(r.a.text, r.a.name, { win: aWin, sweep: r.a.sweep, votes: r.auto ? null : r.a.votes, pts: r.a.pts }),
+        optCard(r.b.text, r.b.name, { win: bWin, sweep: r.b.sweep, votes: r.auto ? null : r.b.votes, pts: r.b.pts })
+      ) : null,
+      skipBtn()
+    );
+  } else if (ph === 'scores' || ph === 'final') {
+    const list = st.standings;
+    const max = Math.max(1, ...list.map((x) => x.score));
+    const final = ph === 'final';
+    app.append(
+      h('h1', null, final ? `🏆 Победитель — ${list[0] ? list[0].name : ''}!` : `Итоги раунда ${st.round}`),
+      h('div', { class: 'rows' }, list.map((p, k) =>
+        h('div', { class: 'row' + (k === 0 ? ' first' : '') },
+          h('div', { class: 'n' }, k + 1 + '.'),
+          h('div', { class: 'nm', style: `color:${k === 0 ? '' : color(p.i)}` }, p.name),
+          h('div', { class: 'track' }, h('div', { class: 'fill', style: `width:${Math.round((p.score / max) * 100)}%;background:${color(p.i)}` })),
+          h('div', { class: 'sc' }, String(p.score))
+        ))),
+      final ? h('button', { onclick: () => send({ t: 'again' }) }, 'В меню игр') : skipBtn()
+    );
+  }
+}
+
+const isOk = (e) => e.key === 'Enter' || e.key === 'Select' || e.keyCode === 13 || e.keyCode === 23;
+document.addEventListener('keydown', (e) => {
+  if (!st) return;
+  if (st.phase === 'menu') {
+    const cards = [...document.querySelectorAll('.game')];
+    const i = cards.indexOf(document.activeElement);
+    if (['ArrowRight', 'ArrowDown'].includes(e.key) && cards.length) { cards[(i + 1) % cards.length].focus(); e.preventDefault(); return; }
+    if (['ArrowLeft', 'ArrowUp'].includes(e.key) && cards.length) { cards[(i - 1 + cards.length) % cards.length].focus(); e.preventDefault(); return; }
+    if (isOk(e) && i >= 0) { cards[i].click(); return; }
+    const g = (st.games || [])[+e.key - 1];
+    if (g && g.ready) send({ t: 'pick', game: g.id });
+    return;
+  }
+  if (isOk(e)) {
+    if (st.phase === 'lobby') send({ t: 'start' });
+    else if (st.phase === 'final') send({ t: 'again' });
+    else send({ t: 'skip' });
+  }
+});
+
+loadUrl();
+connect();
+timerLoop();
+</script>
+</body>
+</html>

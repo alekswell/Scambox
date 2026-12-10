@@ -1,0 +1,27 @@
+{
+  "name": "scambox",
+  "version": "1.0.0",
+  "description": "SCAMBOX — party-игры: телефоны как пульты, ПК или ТВ как общий экран",
+  "main": "desktop/main.js",
+  "author": "SCAMBOX",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server.js",
+    "desktop": "electron .",
+    "dist": "electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "ru.scambox.desktop",
+    "productName": "SCAMBOX",
+    "files": ["server.js", "public/**/*", "desktop/**/*", "package.json"],
+    "win": {
+      "target": [{ "target": "portable", "arch": ["x64"] }],
+      "artifactName": "SCAMBOX.exe"
+    },
+    "portable": { "artifactName": "SCAMBOX.exe" }
+  }
+}
