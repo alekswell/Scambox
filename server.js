@@ -28,7 +28,14 @@ const T = {
   pCap: 40000 * SCALE,
   pVote: 30000 * SCALE,
   pReveal: 9000 * SCALE,
+  gGuess: 20000 * SCALE,
+  gVote: 12000 * SCALE,
+  gReveal: 7000 * SCALE,
+  fAnswer: 15000 * SCALE,
+  fVote: 30000 * SCALE,
+  fReveal: 8000 * SCALE,
 };
+const FAKE_ROUNDS = 4;
 const LIVES = 3;
 const CHAT_ROUNDS = 5;
 const QUIZ_ROUNDS = 8;
@@ -38,6 +45,51 @@ const GAMES = [
   { id: 'chat', name: 'Чат-выживание', icon: '💬', desc: 'Отвечай на сообщения, худший теряет жизнь', ready: true },
   { id: 'quiz', name: 'Викторина на вылет', icon: '💀', desc: 'Ошибся — потерял жизнь', ready: true },
   { id: 'tees', name: 'Принт-баттл', icon: '👕', desc: 'Рисуем принты, придумываем подписи', ready: true },
+  { id: 'pct', name: 'Процентник', icon: '📊', desc: 'Угадай процент, остальные: больше или меньше', ready: true },
+  { id: 'fake', name: 'Самозванец', icon: '🕵️', desc: 'Один не знает вопроса — найдите его', ready: true },
+];
+
+// ---------- данные для «Процентника» и «Самозванца» ----------
+// (значения приблизительные, для игры)
+const PCT = [
+  ['Какую часть поверхности Земли покрывает вода?', 71],
+  ['Сколько % воздуха — кислород?', 21],
+  ['Сколько % воздуха — азот?', 78],
+  ['Сколько % людей на Земле — левши?', 10],
+  ['Сколько % суши Земли покрыто лесами?', 31],
+  ['Сколько % Антарктиды покрыто льдом?', 98],
+  ['Сколько % людей на Земле — рыжие?', 2],
+  ['Сколько % населения Земли живёт в городах?', 57],
+  ['Сколько % массы арбуза — вода?', 92],
+  ['Сколько % массы яблока — вода?', 86],
+  ['Сколько % всей воды на Земле — пресная?', 3],
+  ['Сколько % населения Земли живёт в Азии?', 59],
+  ['Сколько % поверхности Луны видно с Земли?', 59],
+  ['Какую часть суши занимает Россия (в %)?', 11],
+  ['Сколько % массы Солнечной системы приходится на Солнце?', 99],
+  ['Сколько % людей на Земле имеют голубые глаза?', 9],
+  ['Сколько % тела взрослого человека — вода?', 60],
+  ['Сколько % земной коры по массе — кислород?', 46],
+  ['Сколько % людей на Земле — правши?', 90],
+  ['Сколько % зарядки у телефона обычно хватает, чтобы дожить до вечера? Угадай, сколько % людей говорят «хватает»', 40],
+].slice(0, 19);
+const FAKEQ = [
+  'Насколько ты любишь острую еду?',
+  'Насколько ты любишь рано вставать?',
+  'Насколько ты боишься пауков?',
+  'Насколько тебе нравится ананас на пицце?',
+  'Насколько ты любишь холодный душ?',
+  'Как часто ты опаздываешь?',
+  'Насколько ты любишь караоке?',
+  'Насколько ты любишь выступать перед людьми?',
+  'Насколько ты любишь сладкое?',
+  'Насколько ты любишь ходить пешком?',
+  'Насколько ты любишь фильмы ужасов?',
+  'Насколько ты любишь убираться дома?',
+  'Насколько ты любишь высоту?',
+  'Насколько тебе нравится зима?',
+  'Насколько ты любишь танцевать?',
+  'Как часто ты сидишь в телефоне перед сном?',
 ];
 const isLivesGame = (g) => g === 'chat' || g === 'quiz';
 
@@ -347,6 +399,8 @@ function createRoom(ws) {
     cresult: null,
     q: null,
     t: null,
+    g: null,
+    f: null,
     round: 0,
     prompts: [],
     idx: -1,
@@ -523,6 +577,8 @@ function toMenu(room) {
   room.cresult = null;
   room.q = null;
   room.t = null;
+  room.g = null;
+  room.f = null;
   setPhase(room, 'menu', 0, null);
 }
 
@@ -750,6 +806,145 @@ function nextChat(room) {
 }
 
 // ---------- представления ----------
+
+// ---------- игра «Процентник» ----------
+// Каждый раунд один игрок (ходит по очереди) двигает ползунок: сколько % людей...
+// Остальные голосуют «больше» или «меньше». Игрок получает очки за точность (до 300),
+// угадавшие направление — по 100.
+function startPct(room) {
+  room.players = room.players.filter((p) => p.connected);
+  if (room.players.length < MIN_PLAYERS) return false;
+  for (const p of room.players) p.score = 0;
+  room.round = 0;
+  const order = shuffle(room.players.map((p) => p.id));
+  const total = Math.min(8, Math.max(room.players.length, 4));
+  room.g = { qs: shuffle(PCT), order, total, cur: null, active: null, guess: null, votes: {}, res: null };
+  pctRound(room);
+  return true;
+}
+
+function pctRound(room) {
+  const g = room.g;
+  room.round++;
+  const [text, real] = g.qs[room.round - 1];
+  g.cur = { text, real };
+  const live = g.order.filter((id) => room.players.some((p) => p.id === id && p.connected));
+  g.active = live.length ? live[(room.round - 1) % live.length] : g.order[0];
+  g.guess = null;
+  g.votes = {};
+  g.res = null;
+  setPhase(room, 'g_guess', T.gGuess, () => {
+    if (g.guess === null) g.guess = 50;
+    pctVotePhase(room);
+  });
+}
+
+function pctVotePhase(room) {
+  setPhase(room, 'g_vote', T.gVote, () => pctResolve(room));
+  pctCheckVotes(room);
+}
+
+function pctVoters(room) {
+  return room.players.filter((p) => p.connected && p.id !== room.g.active);
+}
+
+function pctCheckVotes(room) {
+  if (room.phase !== 'g_vote') return;
+  if (pctVoters(room).every((p) => room.g.votes[p.id])) pctResolve(room);
+}
+
+function pctResolve(room) {
+  const g = room.g;
+  if (room.phase !== 'g_vote') return;
+  const real = g.cur.real;
+  const diff = Math.abs(g.guess - real);
+  const ptsActive = Math.max(0, 300 - diff * 6);
+  const act = room.players.find((p) => p.id === g.active);
+  if (act) act.score += ptsActive;
+  const dir = real > g.guess ? 'hi' : real < g.guess ? 'lo' : null;
+  const right = [];
+  for (const p of room.players) {
+    if (p.id === g.active) continue;
+    if (dir && g.votes[p.id] === dir) {
+      p.score += 100;
+      right.push(p.name);
+    }
+  }
+  g.res = { real, guess: g.guess, diff, ptsActive, right, hi: Object.values(g.votes).filter((x) => x === 'hi').length, lo: Object.values(g.votes).filter((x) => x === 'lo').length };
+  setPhase(room, 'g_reveal', T.gReveal, () => {
+    if (room.round >= g.total) setPhase(room, 'final', 0, null);
+    else pctRound(room);
+  });
+}
+
+// ---------- игра «Самозванец» ----------
+// Всем показывают вопрос «насколько ты...», ответ от 1 до 5. Один игрок вопроса не видит —
+// он самозванец и выбирает наугад. Потом все видят ответы и голосуют, кто самозванец.
+function startFake(room) {
+  room.players = room.players.filter((p) => p.connected);
+  if (room.players.length < MIN_PLAYERS) return false;
+  for (const p of room.players) p.score = 0;
+  room.round = 0;
+  room.f = { qs: shuffle(FAKEQ), imps: [], imp: null, text: '', ans: {}, votes: {}, res: null };
+  fakeRound(room);
+  return true;
+}
+
+function fakeRound(room) {
+  const f = room.f;
+  room.round++;
+  f.text = f.qs[room.round - 1];
+  const cand = room.players.filter((p) => p.connected && !f.imps.includes(p.id));
+  const pool = cand.length ? cand : room.players.filter((p) => p.connected);
+  f.imp = pool[Math.floor(Math.random() * pool.length)].id;
+  f.imps.push(f.imp);
+  f.ans = {};
+  f.votes = {};
+  f.res = null;
+  setPhase(room, 'f_answer', T.fAnswer, () => {
+    for (const p of room.players) if (p.connected && !f.ans[p.id]) f.ans[p.id] = Math.ceil(Math.random() * 5);
+    fakeVotePhase(room);
+  });
+}
+
+function fakeCheckAnswers(room) {
+  if (room.phase !== 'f_answer') return;
+  if (room.players.filter((p) => p.connected).every((p) => room.f.ans[p.id])) fakeVotePhase(room);
+}
+
+function fakeVotePhase(room) {
+  setPhase(room, 'f_vote', T.fVote, () => fakeResolve(room));
+}
+
+function fakeCheckVotes(room) {
+  if (room.phase !== 'f_vote') return;
+  if (room.players.filter((p) => p.connected).every((p) => room.f.votes[p.id])) fakeResolve(room);
+}
+
+function fakeResolve(room) {
+  const f = room.f;
+  if (room.phase !== 'f_vote') return;
+  const tally = {};
+  for (const v of Object.values(f.votes)) tally[v] = (tally[v] || 0) + 1;
+  const max = Math.max(0, ...Object.values(tally));
+  const top = Object.keys(tally).filter((k) => tally[k] === max);
+  const caught = top.length === 1 && top[0] === f.imp;
+  const right = [];
+  for (const p of room.players) {
+    if (p.id !== f.imp && f.votes[p.id] === f.imp) {
+      p.score += 200;
+      right.push(p.name);
+    }
+  }
+  const imp = room.players.find((p) => p.id === f.imp);
+  if (imp && !caught) imp.score += 400;
+  f.res = { caught, right, tally };
+  setPhase(room, 'f_reveal', T.fReveal, () => {
+    if (room.round >= FAKE_ROUNDS) setPhase(room, 'final', 0, null);
+    else fakeRound(room);
+  });
+}
+
 function standings(room) {
   const lg = isLivesGame(room.game);
   return room.players
@@ -783,7 +978,7 @@ function baseView(room) {
     game: room.game,
     games: GAMES,
     round: room.round,
-    rounds: room.game === 'chat' ? CHAT_ROUNDS : room.game === 'quiz' ? QUIZ_ROUNDS : room.game === 'tees' ? 1 : ROUNDS,
+    rounds: room.game === 'chat' ? CHAT_ROUNDS : room.game === 'quiz' ? QUIZ_ROUNDS : room.game === 'tees' ? 1 : room.game === 'pct' ? (room.g ? room.g.total : 0) : room.game === 'fake' ? FAKE_ROUNDS : ROUNDS,
     left: room.deadline ? Math.max(0, room.deadline - Date.now()) : null,
     dur: room.dur,
     min: MIN_PLAYERS,
@@ -870,6 +1065,32 @@ function hostView(room) {
       v.needed = room.players.filter((p) => teesEligible(room, p.id).length).length;
     }
   }
+  if (room.phase === 'g_guess' || room.phase === 'g_vote' || room.phase === 'g_reveal') {
+    const g = room.g;
+    v.pg = { text: g.cur.text, active: nameOf(room, g.active), activeId: g.active, n: room.round, total: g.total };
+    if (room.phase !== 'g_guess') v.pg.guess = g.guess;
+    if (room.phase === 'g_vote') {
+      v.pg.voted = pctVoters(room).filter((p) => g.votes[p.id]).length;
+      v.pg.needed = pctVoters(room).length;
+    }
+    if (room.phase === 'g_reveal') v.pg.res = g.res;
+    for (const pl of v.players) pl.done = room.phase === 'g_vote' ? pl.id === g.active || !!g.votes[pl.id] : undefined;
+  }
+  if (room.phase === 'f_answer' || room.phase === 'f_vote' || room.phase === 'f_reveal') {
+    const f = room.f;
+    v.fk = { n: room.round, total: FAKE_ROUNDS };
+    if (room.phase !== 'f_answer') {
+      v.fk.answers = room.players.map((p) => ({ id: p.id, name: p.name, k: f.ans[p.id] || 0 }));
+      v.fk.text = room.phase === 'f_reveal' ? f.text : undefined;
+    }
+    if (room.phase === 'f_reveal') {
+      v.fk.imp = nameOf(room, f.imp);
+      v.fk.caught = f.res.caught;
+      v.fk.right = f.res.right;
+    } else v.fk.text = room.phase === 'f_answer' ? f.text : undefined;
+    for (const pl of v.players) pl.done = room.phase === 'f_answer' ? !!f.ans[pl.id] : room.phase === 'f_vote' ? !!f.votes[pl.id] : undefined;
+    if (room.phase === 'f_vote') v.fk.voted = Object.keys(f.votes).length;
+  }
   return v;
 }
 
@@ -944,6 +1165,34 @@ function playerView(room, me) {
       if (s.author === me.id || s.capBy === me.id) gain += room.t.res[k].votes * 100;
     });
     v.gain = gain;
+  }
+  if (room.phase === 'g_guess' || room.phase === 'g_vote' || room.phase === 'g_reveal') {
+    const g = room.g;
+    v.pg = { text: g.cur.text, active: nameOf(room, g.active), isActive: g.active === me.id, n: room.round, total: g.total };
+    if (room.phase !== 'g_guess') v.pg.guess = g.guess;
+    if (room.phase === 'g_vote') v.pg.voted = g.votes[me.id] || null;
+    if (room.phase === 'g_reveal') {
+      v.pg.res = g.res;
+      v.pg.right = g.res.right.includes(me.name);
+    }
+  }
+  if (room.phase === 'f_answer' || room.phase === 'f_vote' || room.phase === 'f_reveal') {
+    const f = room.f;
+    const isImp = f.imp === me.id;
+    v.fk = { n: room.round, total: FAKE_ROUNDS, isImp };
+    if (room.phase === 'f_answer') {
+      v.fk.text = isImp ? null : f.text;
+      v.fk.answered = !!f.ans[me.id];
+    } else if (room.phase === 'f_vote') {
+      v.fk.text = isImp ? null : f.text;
+      v.fk.voted = f.votes[me.id] || null;
+      v.fk.cands = room.players.filter((p) => p.id !== me.id).map((p) => ({ id: p.id, name: p.name, k: f.ans[p.id] || 0 }));
+    } else {
+      v.fk.text = f.text;
+      v.fk.imp = nameOf(room, f.imp);
+      v.fk.caught = f.res.caught;
+      v.fk.right = f.res.right.includes(me.name);
+    }
   }
   return v;
 }
@@ -1031,6 +1280,8 @@ function handle(ws, text) {
       if (room.game === 'chat') startChat(room);
       else if (room.game === 'quiz') startQuiz(room);
       else if (room.game === 'tees') startTees(room);
+      else if (room.game === 'pct') startPct(room);
+      else if (room.game === 'fake') startFake(room);
       else startGame(room);
       break;
     }
@@ -1070,6 +1321,40 @@ function handle(ws, text) {
       room.t.votes[ws.pid] = k;
       broadcast(room);
       teesCheckVotes(room);
+      break;
+    }
+    case 'gguess': {
+      if (!room || ws.role !== 'player' || room.phase !== 'g_guess' || room.g.active !== ws.pid) return;
+      const v = Math.round(+m.v);
+      if (!Number.isFinite(v) || v < 0 || v > 100) return;
+      room.g.guess = v;
+      pctVotePhase(room);
+      break;
+    }
+    case 'gvote': {
+      if (!room || ws.role !== 'player' || room.phase !== 'g_vote' || room.g.active === ws.pid || room.g.votes[ws.pid]) return;
+      if (m.k !== 'hi' && m.k !== 'lo') return;
+      room.g.votes[ws.pid] = m.k;
+      broadcast(room);
+      pctCheckVotes(room);
+      break;
+    }
+    case 'fanswer': {
+      if (!room || ws.role !== 'player' || room.phase !== 'f_answer' || room.f.ans[ws.pid]) return;
+      const k = +m.k;
+      if (!Number.isInteger(k) || k < 1 || k > 5) return;
+      room.f.ans[ws.pid] = k;
+      broadcast(room);
+      fakeCheckAnswers(room);
+      break;
+    }
+    case 'fvote': {
+      if (!room || ws.role !== 'player' || room.phase !== 'f_vote' || room.f.votes[ws.pid]) return;
+      const id = String(m.id || '');
+      if (id === ws.pid || !room.players.some((p) => p.id === id)) return;
+      room.f.votes[ws.pid] = id;
+      broadcast(room);
+      fakeCheckVotes(room);
       break;
     }
     case 'pick': {
@@ -1157,6 +1442,11 @@ function onClose(ws) {
       checkChatAnswers(room);
       checkChatVotes(room);
       if (room.q) checkQuizAnswers(room);
+      if (room.g) pctCheckVotes(room);
+      if (room.f) {
+        fakeCheckAnswers(room);
+        fakeCheckVotes(room);
+      }
       if (room.t) {
         teesCheckDraw(room);
         teesCheckCap(room);

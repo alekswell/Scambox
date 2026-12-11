@@ -164,6 +164,54 @@ function renderChat(app, ph) {
     );
     return true;
   }
+  if (ph === 'g_guess') {
+    const g = st.pg;
+    if (!g.isActive) { app.replaceChildren(h('div', { class: 'big' }, '📊'), h('h2', null, `${g.active} выбирает процент`), h('div', { class: 'card' }, g.text), p('Скоро нужно будет решить: больше или меньше.')); return true; }
+    if ($('#app input[type=range]')) return true;
+    const out = h('h1', null, '50%'), r = h('input', { type: 'range', min: '0', max: '100', value: '50' });
+    r.oninput = () => { out.textContent = r.value + '%'; };
+    app.replaceChildren(h('div', { class: 'small' }, 'Твой ход!'), h('div', { class: 'card' }, g.text), out, r, h('button', { id: 'gDone', onclick: () => send({ t: 'gguess', v: +r.value }) }, 'Ответить'));
+    return true;
+  }
+  if (ph === 'g_vote') {
+    const g = st.pg;
+    if (g.isActive) { app.replaceChildren(h('div', { class: 'big' }, '🤞'), h('h2', null, `Ты ответил ${g.guess}%`), p('Остальные голосуют: больше или меньше.')); return true; }
+    if (g.voted) { app.replaceChildren(h('div', { class: 'big' }, '🗳️'), h('h2', null, 'Голос принят'), p('Ждём остальных…')); return true; }
+    app.replaceChildren(h('div', { class: 'card' }, g.text), h('h2', null, `${g.active} ответил(а): ${g.guess}%`), p('Настоящий ответ…'),
+      h('button', { class: 'opt', 'data-dir': 'hi', onclick: () => send({ t: 'gvote', k: 'hi' }) }, '⬆ Больше'),
+      h('button', { class: 'opt', 'data-dir': 'lo', onclick: () => send({ t: 'gvote', k: 'lo' }) }, '⬇ Меньше'));
+    return true;
+  }
+  if (ph === 'g_reveal') {
+    const g = st.pg;
+    app.replaceChildren(h('div', { class: 'big' }, g.isActive ? '📊' : g.right ? '😎' : '😅'), h('h2', null, `Настоящий ответ: ${g.res.real}%`),
+      g.isActive ? h('h1', { class: 'good' }, `+${g.res.ptsActive}`) : g.right ? h('h1', { class: 'good' }, '+100') : h('h1', { style: 'color:#ff9aa2' }, '+0'));
+    return true;
+  }
+  if (ph === 'f_answer') {
+    const f = st.fk;
+    if (f.answered) { app.replaceChildren(h('div', { class: 'big' }, '✅'), h('h2', null, 'Ответ принят'), p('Ждём остальных…')); return true; }
+    app.replaceChildren(
+      f.isImp ? h('div', { class: 'card', style: 'background:#ff4fa3' }, '🕵️ ТЫ САМОЗВАНЕЦ! Вопроса ты не видишь. Выбери число так, чтобы не выдать себя.') : h('div', { class: 'card' }, f.text),
+      p('От 1 (совсем нет) до 5 (очень):'),
+      ...[1, 2, 3, 4, 5].map((k) => h('button', { class: 'opt', 'data-k': k, onclick: () => send({ t: 'fanswer', k }) }, String(k))));
+    return true;
+  }
+  if (ph === 'f_vote') {
+    const f = st.fk;
+    if (f.voted) { app.replaceChildren(h('div', { class: 'big' }, '🗳️'), h('h2', null, 'Голос принят'), p('Ждём остальных…')); return true; }
+    app.replaceChildren(
+      f.isImp ? p('Ты самозванец — постарайся не попасться!') : h('div', { class: 'card' }, f.text),
+      p('Кто самозванец (не видел вопроса)?'),
+      ...f.cands.map((c) => h('button', { class: 'opt', 'data-id': c.id, onclick: () => send({ t: 'fvote', id: c.id }) }, `${c.name} — ${c.k || '–'}`)));
+    return true;
+  }
+  if (ph === 'f_reveal') {
+    const f = st.fk;
+    app.replaceChildren(h('div', { class: 'big' }, '🕵️'), h('h2', null, `Самозванец — ${f.imp}`),
+      f.isImp ? (f.caught ? h('h1', { style: 'color:#ff9aa2' }, 'Тебя вычислили!') : h('h1', { class: 'good' }, '+400, ты ускользнул!')) : (f.right ? h('h1', { class: 'good' }, 'Ты угадал! +200') : h('h1', null, f.caught ? 'Вычислили без тебя' : 'Он ускользнул')));
+    return true;
+  }
   if (ph === 'c_answer') {
     if (st.out) {
       app.replaceChildren(h('div', { class: 'big' }, '💀'), h('h2', null, 'Ты выбыл'), p('Смотри на экран и голосуй за лучшие ответы.'));

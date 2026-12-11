@@ -264,6 +264,36 @@ function renderChat(app, ph) {
     );
     return true;
   }
+  if (ph === 'g_guess' || ph === 'g_vote' || ph === 'g_reveal') {
+    const g = st.pg, r = g.res;
+    app.append(
+      h('h2', null, `Раунд ${g.n} из ${g.total} · отвечает ${g.active}`),
+      h('div', { class: 'prompt' }, g.text),
+      ph === 'g_guess' ? h('h2', null, `${g.active} выбирает процент на телефоне…`) : null,
+      ph === 'g_vote' ? h('div', { class: 'prompt' }, `Ответ ${g.active}: ${g.guess}%`) : null,
+      ph === 'g_vote' ? h('h2', null, `Остальные: настоящий ответ БОЛЬШЕ или МЕНЬШЕ? Проголосовали: ${g.voted} из ${g.needed}`) : null,
+      ph === 'g_reveal' ? h('div', { class: 'prompt' }, `Настоящий ответ: ${r.real}% (${g.active} назвал ${r.guess}%)`) : null,
+      ph === 'g_reveal' ? h('h2', null, `${g.active}: +${r.ptsActive} · Угадали направление: ${r.right.length ? r.right.join(', ') : 'никто'} (⬆ ${r.hi} / ⬇ ${r.lo})`) : null,
+      playerChips(st.players),
+      skipBtn()
+    );
+    return true;
+  }
+  if (ph === 'f_answer' || ph === 'f_vote' || ph === 'f_reveal') {
+    const f = st.fk;
+    app.append(
+      h('h2', null, `Раунд ${f.n} из ${f.total}`),
+      ph === 'f_answer' ? h('div', { class: 'prompt' }, f.text + ' (от 1 до 5)') : null,
+      ph === 'f_answer' ? h('h2', null, `Один из вас вопроса НЕ видит. Готово: ${st.players.filter((p) => p.done).length} из ${st.players.length}`) : null,
+      ph === 'f_vote' ? h('h2', null, `Кто самозванец? Голосуйте на телефонах. Проголосовали: ${f.voted} из ${st.players.length}`) : null,
+      ph === 'f_reveal' ? h('div', { class: 'prompt' }, f.text + ' (от 1 до 5)') : null,
+      ph !== 'f_answer' ? h('div', { class: 'optgrid' }, f.answers.map((a) => h('div', { class: 'opt' + (ph === 'f_reveal' && a.name === f.imp ? ' lose' : '') }, h('div', { style: 'font-size:3em' }, a.k || '–'), h('div', { class: 'who' }, a.name)))) : null,
+      ph === 'f_reveal' ? h('h2', null, `Самозванец — ${f.imp}! ${f.caught ? 'Его вычислили 🎯' : 'Он ускользнул 😏 (+400)'}${f.right.length ? ' · Угадали: ' + f.right.join(', ') : ''}`) : null,
+      playerChips(st.players),
+      skipBtn()
+    );
+    return true;
+  }
   if (ph === 'c_answer') {
     const alive = st.players.filter((p) => !p.out);
     const done = alive.filter((p) => p.done).length;
