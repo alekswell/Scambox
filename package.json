@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node server.js",
     "desktop": "electron .",
-    "dist": "electron-builder --win portable --x64 --publish never"
+    "dist": "electron-builder --win dir --x64 --publish never"
   },
   "devDependencies": {
     "electron": "^33.2.0",
@@ -17,11 +17,21 @@
   "build": {
     "appId": "ru.scambox.desktop",
     "productName": "SCAMBOX",
-    "files": ["server.js", "public/**/*", "desktop/**/*", "package.json"],
+    "files": [
+      "server.js",
+      "public/**/*",
+      "desktop/**/*",
+      "package.json"
+    ],
     "win": {
-      "target": [{ "target": "portable", "arch": ["x64"] }],
-      "artifactName": "SCAMBOX.exe"
-    },
-    "portable": { "artifactName": "SCAMBOX.exe" }
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    }
   }
 }
