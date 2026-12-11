@@ -8,6 +8,8 @@ import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.wifi.WifiManager
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
@@ -17,8 +19,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import java.net.Inet4Address
-import java.net.NetworkInterface
 
 class MainActivity : Activity() {
 
@@ -37,20 +37,23 @@ class MainActivity : Activity() {
         fun isTv(): Boolean = this@MainActivity.isTv()
 
         @JavascriptInterface
-        fun localIp(): String {
-            try {
-                val list = NetworkInterface.getNetworkInterfaces()
-                for (ni in list) {
-                    if (!ni.isUp || ni.isLoopback) continue
-                    for (a in ni.inetAddresses) {
-                        if (a is Inet4Address && !a.isLoopbackAddress && a.isSiteLocalAddress) {
-                            return a.hostAddress ?: ""
-                        }
-                    }
-                }
-            } catch (_: Exception) {
-            }
-            return ""
+        fun localIp(): String = Net.localIps().firstOrNull() ?: ""
+
+        @JavascriptInterface
+        fun startHost() {
+            if (!trusted) return
+            val i = Intent(this@MainActivity, HostService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+        }
+
+        @JavascriptInterface
+        fun hostRunning(): Boolean = HostService.running
+
+        @JavascriptInterface
+        fun stopHost() {
+            if (!trusted) return
+            stopService(Intent(this@MainActivity, HostService::class.java))
+            android.os.Process.killProcess(android.os.Process.myPid())
         }
 
         @JavascriptInterface

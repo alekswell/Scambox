@@ -18,6 +18,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
+      - name: Install CMake
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmake;3.22.1" || true
+      - name: Download Node.js for Android (nodejs-mobile)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/nodejs-mobile/nodejs-mobile/releases --jq '[.[] | select(any(.assets[]?; .name | test("android"))) | .tag_name][0]')
+          echo "nodejs-mobile release: $tag"
+          mkdir -p /tmp/nm/x
+          gh release download "$tag" -R nodejs-mobile/nodejs-mobile --pattern '*android*.zip' -D /tmp/nm
+          unzip -q /tmp/nm/*.zip -d /tmp/nm/x
+          root=$(dirname "$(find /tmp/nm/x -type d -name bin | head -1)")
+          echo "root: $root"
+          mkdir -p android/app/libnode
+          cp -r "$root/include" android/app/libnode/include
+          cp -r "$root/bin" android/app/libnode/bin
+          find android/app/libnode -name libnode.so
       - name: Build debug APK
         working-directory: android
         run: gradle --no-daemon assembleDebug

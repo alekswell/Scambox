@@ -220,11 +220,15 @@ const rid = (n) => crypto.randomBytes(n).toString('hex');
 
 function lanIPs() {
   const out = [];
-  for (const list of Object.values(os.networkInterfaces())) {
-    for (const i of list || []) {
-      if (i.family === 'IPv4' && !i.internal) out.push(i.address);
+  // в приложении на Android адрес передаёт оболочка (os.networkInterfaces там может быть закрыт)
+  for (const ip of String(process.env.SCAMBOX_IP || '').split(',')) if (ip.trim()) out.push(ip.trim());
+  try {
+    for (const list of Object.values(os.networkInterfaces())) {
+      for (const i of list || []) {
+        if (i.family === 'IPv4' && !i.internal && !out.includes(i.address)) out.push(i.address);
+      }
     }
-  }
+  } catch (e) {}
   return out;
 }
 

@@ -32,6 +32,10 @@
   <button id="mScreen" class="sel">📺 Экран (ТВ)</button>
   <button id="mPad">📱 Пульт (телефон)</button>
 </div>
+<div class="modes">
+  <button id="mHost" class="go">🏠 Хозяин (без ПК)</button>
+  <button id="mBack" style="display:none">↩ Вернуться в игру</button>
+</div>
 
 <div id="status">Ищу компьютер в сети…</div>
 <div class="found" id="found"></div>
@@ -124,10 +128,29 @@
     $('status').textContent = found ? 'Нажми на найденный компьютер' : 'Не нашёл. Запущен ли SCAMBOX.exe? Введи IP вручную.';
   }
 
+  // ---- режим «Хозяин»: сервер работает в самом телефоне ----
+  var LOCAL = 'http://127.0.0.1:' + PORT;
+  async function hostFlow(){
+    if (!A) { $('status').textContent = 'Этот режим работает только в приложении'; return; }
+    $('status').textContent = 'Запускаю сервер на телефоне…';
+    try { A.startHost(); } catch(e){}
+    for (var i=0;i<60;i++){
+      var ok = await probe('127.0.0.1');
+      if (ok) { A.open(LOCAL + '/host'); return; }
+      await new Promise(function(r){setTimeout(r,500)});
+    }
+    $('status').textContent = 'Сервер не запустился. Попробуй ещё раз или используй ПК.';
+  }
+  $('mHost').onclick = hostFlow;
+  $('mBack').onclick = function(){ if (A) A.open(LOCAL + '/host'); };
+  try { if (A && A.hostRunning()) $('mBack').style.display = ''; } catch(e){}
+
   // авто-подключение к последнему серверу (если не вернулись кнопкой Назад)
   var saved = '';
   try { saved = A ? A.saved() : ''; } catch(e){}
-  if (saved && !q.get('back') && !q.get('err')) {
+  if (saved.indexOf('127.0.0.1') >= 0) {
+    if (!q.get('back') && !q.get('err')) hostFlow(); else scan();
+  } else if (saved && !q.get('back') && !q.get('err')) {
     $('status').textContent='Подключаюсь к '+saved+'…';
     try { var m = saved.match(/^http:\/\/([^:\/]+)/); if(m) $('ip').value = m[1]; } catch(e){}
     fetch(saved.replace(/\/(host)?$/,'/api/info'),{cache:'no-store'}).then(function(r){return r.json()}).then(function(j){
