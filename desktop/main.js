@@ -1,7 +1,6 @@
 const { app, BrowserWindow, Menu } = require('electron');
 const path = require('path');
 
-process.chdir(path.join(__dirname, '..'));
 try { require('../server.js'); } catch (e) { console.error('server:', e && e.message); }
 
 const PORT = process.env.PORT || 3000;
