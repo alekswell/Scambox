@@ -92,6 +92,8 @@ class MainActivity : Activity() {
         s.mediaPlaybackRequiresUserGesture = false
         s.cacheMode = WebSettings.LOAD_NO_CACHE
         s.allowFileAccess = true
+        s.useWideViewPort = true
+        s.loadWithOverviewMode = true
         s.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 
         web.addJavascriptInterface(Bridge(), "Android")
@@ -99,6 +101,10 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 trusted = url.startsWith("file:///android_asset/")
+                // экран игры — только горизонтально, пульт и меню — как удобно
+                requestedOrientation = if (url.contains("/host") && url.startsWith("http://"))
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
 
             @Deprecated("old signature, still used on API < 23")

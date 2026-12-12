@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=1280">
 <title>SCAMBOX — экран</title>
 <style>
   :root {
@@ -83,6 +83,27 @@
   .shirt .pts { color: var(--good); font-weight: 900; font-size: clamp(14px, 1.6vw, 24px); }
   .shirt.win { border-color: var(--accent); background: #ffd23f1c; }
   @keyframes pop { from { opacity: 0; transform: scale(.85) translateY(10px); } to { opacity: 1; transform: none; } }
+  /* низкие экраны (телефон в горизонтали): всё компактнее, чтобы влезало */
+  @media (max-height: 640px) {
+    #top { padding: 8px 24px; }
+    .logo { font-size: 22px; }
+    .code b { font-size: 24px; }
+    #app { height: calc(100% - 60px); gap: 10px; padding: 4px 24px 10px; }
+    .bigLogo { font-size: 52px; text-shadow: 0 4px 0 #b8901a; }
+    h1 { font-size: clamp(26px, 3.4vw, 48px); }
+    h2 { font-size: clamp(18px, 2.1vw, 30px); }
+    .games { grid-template-columns: repeat(6, 1fr); gap: 10px; width: 100%; }
+    .game { padding: 10px 6px; min-height: 0; border-radius: 16px; gap: 4px; }
+    .game .ic { font-size: 40px; }
+    .game .nm { font-size: 15px; }
+    .game .ds { font-size: 11px; }
+    .prompt { font-size: clamp(22px, 3vw, 44px); }
+    .opt { padding: 14px 12px; min-height: 0; border-radius: 16px; }
+    .optgrid { gap: 10px; }
+    .optgrid .opt { min-height: 70px; }
+    .chip { padding: 6px 16px; }
+    .shirt svg { max-height: 20vh; }
+  }
 </style>
 </head>
 <body>
